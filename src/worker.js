@@ -4,7 +4,7 @@
 //   POST /api/reports  body { bid, fid, s?, note? } -> { ok: true, floor: {s, at, note} }
 // Everything else falls through to the static files (index.html).
 
-const BUILDINGS = new Set(["gates","materials","maxwell","eed","ifm","whittle",
+const BUILDINGS = new Set(["cavendish","gates","materials","maxwell","eed","ifm","whittle",
   "civil","nanoscience","needham","hauser","hub","vet","sports"]);
 const FLOORS = new Set(["g","1","2","3"]);
 const STATUSES = new Set(["ok","bad","unk","na"]);
