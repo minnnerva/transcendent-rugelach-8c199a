@@ -231,8 +231,6 @@ details.floors > summary:hover{background:var(--surface);border-color:var(--acce
 
 <script>
 const BUILDINGS = [
-  {id:"cavendish", name:"Ray Dolby Centre (Cavendish Laboratory)", dept:"Physics", addr:"JJ Thomson Avenue", label:["Ray Dolby Centre","(Cavendish)"]},
-  {id:"cavendish-older", name:"Cavendish Laboratory — Bragg, Mott & Rutherford buildings", dept:"Physics", addr:"JJ Thomson Avenue", label:["Cavendish: Bragg,","Mott & Rutherford"]},
   {id:"gates", name:"William Gates Building", dept:"Computer Science and Technology", addr:"15 JJ Thomson Avenue", label:["William Gates","Building"]},
   {id:"materials", name:"Department of Materials Science & Metallurgy", dept:"Materials Science", addr:"27 Charles Babbage Road", label:["Materials","Science"]},
   {id:"maxwell", name:"Maxwell Centre", dept:"Physics / industry partnerships", addr:"JJ Thomson Avenue", label:["Maxwell","Centre"]},
@@ -487,7 +485,7 @@ function render(){
   if (!shown) list.append(el("li", {class:"b"}, el("div", {class:"dept"}, "No buildings match. Clear the search or pick another filter.")));
   if (focusId) { const fEl = document.getElementById(focusId); if (fEl && list.contains(fEl)) fEl.focus(); }
   document.getElementById("summary").textContent =
-    `${BUILDINGS.length} buildings · ${BUILDINGS.length * FLOORS.length} floors · ${c.ok} stocked · ${c.bad} empty · ${c.unk} not checked · ${c.na} don’t apply`;
+    `${BUILDINGS.length} buildings · ${c.ok} stocked · ${c.unk} not checked`;
   renderMap();
   renderRecent();
 }
