@@ -166,6 +166,14 @@ details.floors > summary:hover{background:var(--surface);border-color:var(--acce
 .legend{justify-content:center;padding-top:2px}
 .credit{font-size:11.5px;color:var(--muted);flex-basis:100%;text-align:center}
 .credit a{color:inherit}
+.sync{font-size:13px;color:var(--muted);display:flex;align-items:center;gap:6px}
+.sync::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--unk)}
+.sync.live::before{background:var(--ok)} .sync.off::before{background:var(--bad)}
+.recent{background:var(--surface);border:1px solid var(--line);border-radius:22px;box-shadow:var(--shadow);padding:16px 20px;display:grid;gap:8px}
+.recent h3{font-family:var(--display);font-weight:600;font-size:19px;margin:0}
+.recent ol{list-style:none;margin:0;padding:0;display:grid;gap:6px;font-size:14px}
+.recent li{display:flex;gap:8px;flex-wrap:wrap;align-items:baseline}
+.recent .when{color:var(--muted);font-size:12.5px;margin-left:auto}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]) h1{background:linear-gradient(100deg,#ff7db8,#ffb3d4);-webkit-background-clip:text;background-clip:text}}
 </style>
 </head>
@@ -198,6 +206,7 @@ details.floors > summary:hover{background:var(--surface);border-color:var(--acce
     </div>
   </div>
   <div class="summary" id="summary"></div>
+  <div class="sync" id="sync" role="status">Connecting…</div>
 
   <div class="view" role="group" aria-label="Choose view">
     <button type="button" data-v="list" aria-pressed="true">List</button>
@@ -211,6 +220,11 @@ details.floors > summary:hover{background:var(--surface);border-color:var(--acce
       <span class="chip ok">Stocked</span><span class="chip bad">Has an empty floor</span><span class="chip unk">Not fully checked</span><span class="chip na">Doesn’t apply</span>
       <span class="credit">Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a></span>
     </div>
+  </section>
+
+  <section class="recent" aria-labelledby="recent-h">
+    <h3 id="recent-h">Recent updates from everyone</h3>
+    <ol id="recent"><li class="empty-note">No updates yet.</li></ol>
   </section>
 
 </div>
@@ -248,15 +262,57 @@ const STATUSES = [
 ];
 const KEY = "wc-period-floors-v1";
 
-const state = { data: load(), filter:"all", hideNa:false, q:"", open: new Set() };
+const API = "/api/reports";
+const state = { data: load(), log: [], filter:"all", hideNa:false, q:"", open: new Set(), pending: 0, stale: false };
 
+// localStorage is only a cache so the page still shows something offline; the shared server copy is the truth.
 function load(){ try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch (e) { return {}; } }
 function save(){ try { localStorage.setItem(KEY, JSON.stringify(state.data)); } catch (e) {} }
 function get(bid, fid){ return state.data[bid + ":" + fid] || { s:"unk", at:null, note:"" }; }
 function put(bid, fid, patch){
-  const cur = get(bid, fid);
-  state.data[bid + ":" + fid] = { ...cur, ...patch };
+  const k = bid + ":" + fid;
+  state.data[k] = { ...get(bid, fid), ...patch };   // show the change straight away
   save();
+  state.pending++;
+  fetch(API, { method:"POST", headers:{ "content-type":"application/json" }, body: JSON.stringify({ bid, fid, ...patch }) })
+    .then(r => r.ok ? r.json() : Promise.reject(r.status))
+    .then(res => { state.data[k] = res.floor; save(); setSync("live"); })
+    .catch(() => setSync("off", "Couldn’t save your update — check your connection and try again."))
+    .finally(() => { state.pending--; sync(); });
+}
+
+function setSync(kind, msg){
+  const e = document.getElementById("sync");
+  e.className = "sync " + kind;
+  e.textContent = msg || (kind === "live" ? "Live — updates are shared with everyone" : "Offline — showing the last copy saved on this device");
+}
+function typing(){ const a = document.activeElement; return !!(a && a.classList && a.classList.contains("note")); }
+async function sync(){
+  if (state.pending) return;            // don't let an older server copy overwrite an update still being sent
+  try {
+    const r = await fetch(API, { cache:"no-store" });
+    if (!r.ok) throw r.status;
+    const { floors, log } = await r.json();
+    if (state.pending) return;
+    state.data = floors; state.log = log; save();
+    if (!document.getElementById("sync").textContent.startsWith("Couldn’t")) setSync("live");
+  } catch (e) { setSync("off"); return; }
+  if (typing()) state.stale = true; else render();   // never redraw under someone mid-typing a note
+}
+
+const STATUS_WORD = {ok:"stocked", bad:"empty", unk:"not checked", na:"doesn’t apply"};
+function renderRecent(){
+  const ol = document.getElementById("recent");
+  ol.replaceChildren();
+  if (!state.log.length) { ol.append(el("li", {class:"empty-note"}, "No updates yet.")); return; }
+  for (const u of state.log.slice(0, 15)) {
+    const [bid, fid] = u.k.split(":");
+    const b = BUILDINGS.find(x => x.id === bid), f = FLOORS.find(x => x.id === fid);
+    if (!b || !f) continue;
+    const what = u.s !== undefined ? "marked " + STATUS_WORD[u.s] : (u.note ? "note: “" + u.note + "”" : "note cleared");
+    ol.append(el("li", {}, el("strong", {}, b.label.join(" ").replace(/[()]/g, "") + ", " + f.name.toLowerCase()), " " + what,
+      u.s !== undefined && u.note ? " — “" + u.note + "”" : null, el("span", {class:"when"}, ago(u.at))));
+  }
 }
 
 function ago(ms){
@@ -433,6 +489,7 @@ function render(){
   document.getElementById("summary").textContent =
     `${BUILDINGS.length} buildings · ${BUILDINGS.length * FLOORS.length} floors · ${c.ok} stocked · ${c.bad} empty · ${c.unk} not checked · ${c.na} don’t apply`;
   renderMap();
+  renderRecent();
 }
 
 document.getElementById("q").addEventListener("input", e => { state.q = e.target.value; render(); });
@@ -447,6 +504,12 @@ document.querySelectorAll(".filters button").forEach(btn => btn.addEventListener
 }));
 document.querySelectorAll(".view button").forEach(btn => btn.addEventListener("click", () => setView(btn.dataset.v)));
 render();
+sync();
+setInterval(() => { if (!document.hidden) sync(); }, 20000);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) sync(); });
+document.getElementById("list").addEventListener("focusout", () => setTimeout(() => {
+  if (state.stale && !typing()) { state.stale = false; render(); }
+}, 0));
 if (location.hash) { const t = document.getElementById(location.hash.slice(1)); if (t) t.scrollIntoView({block:"start"}); }
 </script>
 </body>
