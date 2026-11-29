@@ -1,0 +1,8 @@
+.git
+.assetsignore
+src
+wrangler.jsonc
+netlify
+netlify.toml
+package.json
+node_modules

@@ -1,0 +1,14 @@
+{
+  "name": "transcendent-rugelach-8c199a",
+  "main": "src/worker.js",
+  "compatibility_date": "2025-11-01",
+  "assets": { "directory": ".", "binding": "ASSETS" },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "period-reports",
+      // Replace with the Database ID shown in Cloudflare → Storage & Databases → D1 → period-reports
+      "database_id": "60d3515e-a42d-431e-93ab-2deb0355f372"
+    }
+  ]
+}
